@@ -136,7 +136,7 @@ Author:
   send(id, role, y, ρ, C, (d₁, …, dₙ))                       1 message to each iⱼ
 
 Node:
-  receive(m) → (C, j, dⱼ), or ⊥                              on each incoming message
+  receive(sender, m) → (C, j, dⱼ), or ⊥                      on each incoming message
   verify_selection(role, id, pkA, y, ρ, self) → C, or ⊥      local, called by receive
 ```
 
@@ -146,13 +146,28 @@ The full flow, for each committee the Author needs:
 
 1. **The Author selects.** It runs `select` locally. On `FAIL`, no committee is selected: the requirements do not fit the stake distribution at this snapshot, and the calling protocol decides what happens next.
 2. **The calling protocol builds the data.** Now that the Author knows `C`, it computes one `dⱼ` for each member `iⱼ`, for example a secret sharing with `n = |C|` shares, where `dⱼ` is the share at index `j`.
-3. **The Author sends.** It runs `send`, which delivers the selection proof and the data in a single message to each member.
+3. **The Author sends.** It runs `send`, which hands the transport one message for each member, carrying the selection proof and the data.
 4. **Each member receives.** It runs `receive`. If the selection is invalid, the message is rejected. Otherwise `receive` hands `C`, the member's position `j` and `dⱼ` to the calling protocol, which runs its own checks on the data. The node accepts only if both pass.
 
 The calling protocol must:
 
 - **Commit before the randomness.** Post its commitment `h` before `r` is known, so that the Author cannot change the data after seeing the committee.
 - **Use the order of `C`.** Where it needs member indices, for example share indices, use each member's position `j` in `C`, so that every member can check its own index against the `C` and `j` that `receive` returns.
+
+This NDP in turn relies on a lower transport protocol, which carries the messages from the Author to the members. The transport is not specified here. This NDP uses it through the following interface:
+
+```
+Transport:
+  transmit(to, m)               sender: send message m to node `to`
+  deliver() → (sender, m)       receiver: message m has arrived from `sender`
+```
+
+and requires two properties from it:
+
+- **Confidentiality.** Only node `to` learns `m`.
+- **Authenticity.** The receiver gets `m` unchanged, and `sender` is the identity of the party that sent it.
+
+How the transport achieves them, including keys and encryption, direct connections or relay nodes, and retries, is for the transport protocol to define.
 
 ### Selection: `select`
 
@@ -183,24 +198,24 @@ The Author runs:
 
 ### Sending: `send`
 
-For each position `j = 1, …, n`, the Author sends the message
+For each position `j = 1, …, n`, the Author builds the message
 
 ```
-mⱼ = (id, role, y, ρ, Enc_{iⱼ}(dⱼ))
+mⱼ = (id, role, y, ρ, dⱼ)
 ```
 
-directly to node `iⱼ`, where `Enc_{iⱼ}` encrypts to the public key of node `iⱼ` in the NodeRegistry. Only the member can read its data; the VRF output `y` and proof `ρ` are the same for every member.
+and calls `transmit(iⱼ, mⱼ)`. The VRF output `y` and proof `ρ` are the same for every member; only `dⱼ` differs.
 
-<!-- TODO: transport details are left open, as in the parent protocol: whether messages go directly or through relay nodes, and retries. -->
+<!-- TODO: reference the transport protocol once it is specified, and confirm that it gives confidentiality and authenticity. -->
 
 ### Receiving: `receive`
 
-On a message `m = (id, role, y, ρ, e)`, the node:
+On a message `m = (id, role, y, ρ, d)` that the transport delivers from `sender`, the node:
 
-1. Runs `verify_selection(role, id, pkA, y, ρ, self)`, reading `pkA` from the chain. If it returns `⊥`, rejects the message.
-2. Finds its position `j` in `C`, the one with `iⱼ = self`.
-3. Decrypts `e` with its own key to get `dⱼ`. If decryption fails, rejects the message.
-4. Returns `(C, j, dⱼ)` to the calling protocol.
+1. Reads `pkA` for the Covenant `id` from the chain. If `sender` is not the Author `pkA`, rejects the message.
+2. Runs `verify_selection(role, id, pkA, y, ρ, self)`. If it returns `⊥`, rejects the message.
+3. Finds its position `j` in `C`, the one with `iⱼ = self`.
+4. Returns `(C, j, dⱼ)` to the calling protocol, with `dⱼ = d`.
 
 ### Verification: `verify_selection`
 
@@ -256,7 +271,7 @@ The Watchers and the Holders face the same problem: the Author must learn the co
 
 ### Privacy
 
-The Author knows the committee, as it must contact its members. Each member holds `y` and can therefore compute the full membership Non-members and outside observers learn nothing until `y` is published.
+The Author knows the committee, as it must contact its members. Each member holds `y` and can therefore compute the full membership. Non-members and outside observers learn nothing until `y` is published. This relies on the confidentiality of the transport, since `y` travels in every message.
 
 **Alternative considered: hiding membership from members.** A more private version of the protocol is possible, in which each member does not learn who the other members are. It was not adopted: the members need to communicate with each other right away, for example to run the MPC comparison protocol among the Watchers, so withholding this information from them brings little benefit.
 
@@ -278,9 +293,9 @@ sequenceDiagram
     Note over C: Randomness block becomes final (prevrandao r)
     A->>A: (C, y, ρ) = select(role, id, skA)
     A-->>A: Build d₁, …, dₙ from C (calling protocol)
-    A->>N: send: mⱼ = (id, role, y, ρ, Enc_iⱼ(dⱼ))
+    A->>N: send: transmit(iⱼ, mⱼ), with mⱼ = (id, role, y, ρ, dⱼ)
     N->>C: Read committed values
-    N->>N: receive: verify_selection, then decrypt dⱼ
+    N->>N: receive: check sender, then verify_selection
     alt Selection valid
         N-->>N: Calling protocol's checks on (C, j, dⱼ)
     else Selection invalid
