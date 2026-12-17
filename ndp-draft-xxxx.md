@@ -358,4 +358,5 @@ A mixed solution is left for further study: virtual seats with a small cap on th
 
 ```
 2026-12-17 0ab2769 Initial draft
+2026-12-17 30ac185 Define the transport interface
 ```
