@@ -342,5 +342,5 @@ A mixed solution is left for further study: virtual seats with a small cap on th
 ## Changelog
 
 ```
-2026-12-17 <commit> Initial draft
+2026-12-17 0ab2769 Initial draft
 ```
