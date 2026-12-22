@@ -1,5 +1,5 @@
 ```
-NDP: xxxx
+NDP: 5
 Title: Network Layer 
 Authors: Frederick Jansen<frederick.jansen@nillion.com>
 Status: Draft
@@ -9,7 +9,7 @@ Requires: 1, 2
 License: CC0-1.0
 ```
 
-# NDP-xxxx: Network Layer
+# NDP-5: Network Layer
 
 ## Abstract
 
