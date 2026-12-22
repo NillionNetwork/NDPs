@@ -55,7 +55,7 @@ The NDP category MUST be one of the following:
 
 The NDP status MUST be one of the following: 
 
-* **Draft**: Open for discussion. Can change freely. Gets a number when first merged.
+* **Draft**: Open for discussion. Can change freely. Gets a number when its pull request is opened.
 * **Review**: The author considers the NDP complete. The community reviews it.
 * **Final**: Accepted. Only corrections and clarifications are allowed.
 * **Withdrawn**: The author stopped work on the NDP.
@@ -66,7 +66,7 @@ The NDP status MUST be one of the following:
 
 Every NDP follows the same path from idea to acceptance. Moving forward at each step depends on community agreement, not on the author alone.
 
-**Idea** -> **Draft** (numbered at merge) -> **Review** -> **Final**
+**Idea** -> **Draft** (numbered when the pull request is opened) -> **Review** -> **Final**
 
 #### 1. Discuss the idea
 
@@ -76,9 +76,11 @@ Before writing an NDP, the author SHOULD share the idea publicly with the commun
 
 The author opens a pull request to this repository with the proposal written in the NDP format.
 
-* The author MUST NOT pick a number. The file is named `ndp-draft-xxxx.md` and the header uses `NDP: xxxx`. Here `x` is a placeholder for a number that will be assigned later.
+* The author MUST NOT pick a number. The Draft is opened as `ndps/ndp-xxxx/README.md`, and the header uses `NDP: xxxx`. Here `x` is a placeholder for the number.
 * The header uses `Status: Draft`.
-* An NDP editor checks that the Draft is complete, in scope, and follows this document. The editor then assigns the next free number. The author renames the file to `ndp-NNNN.md` (4 digits, for example `ndp-0002.md`) and updates the header. The Draft is merged.
+* When the pull request is opened, an NDP editor assigns the next free number. The author renames the folder to `ndps/ndp-NNNN/` (4 digits, for example `ndps/ndp-0004/`) and sets the number in the header and the title.
+* An assigned number is never reused, also if the pull request is closed without merging.
+* An NDP editor checks that the Draft is complete, in scope, and follows this document. The Draft is then merged.
 
 Merging a Draft does **not** mean it is accepted. It means the proposal is well-formed and open for discussion. A Draft can change freely.
 
@@ -116,7 +118,22 @@ Superseded-By: <NDP number> (optional)
 License: CC0-1.0
 ```
 
-The `NDP` field is a plain number (for example `2`). Files are named `ndp-NNNN.md` with 4 digits.
+The `NDP` field is a plain number (for example `2`).
+
+#### Files and Folders
+
+Every NDP has its own folder under `ndps/`, named `ndp-` followed by its number in 4 digits. The NDP itself is the `README.md` of that folder, so that it is shown when the folder is opened. The folder also holds any files that belong to the NDP, such as images, diagrams or formal proofs.
+
+```
+ndps/
+  ndp-0002/
+    README.md
+  ndp-0004/
+    README.md
+    formal/
+```
+
+Links to other NDPs and to files inside the folder MUST be relative, for example `../ndp-0002/README.md`.
 
 #### Body
 
