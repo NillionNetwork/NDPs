@@ -8,7 +8,7 @@ This folder holds Lean formalisations of NDPs: the rules of a proposal written a
 
 | NDP | Library | Start with |
 |---|---|---|
-| Author-Driven Committee Selection ([ndp-draft-xxxx.md](../ndp-draft-xxxx.md)) | [AuthorDrivenCommitteeSelection/](AuthorDrivenCommitteeSelection/) | [README.md](AuthorDrivenCommitteeSelection/README.md) |
+| Author-Driven Committee Selection ([NDP-4](../README.md)) | [AuthorDrivenCommitteeSelection/](AuthorDrivenCommitteeSelection/) | [README.md](AuthorDrivenCommitteeSelection/README.md) |
 
 Each library has one document next to its Lean files. Its `README.md` is a commentary on the Lean, file by file, to read with the Lean open. It also gives the status, what is not modelled, and the open points.
 

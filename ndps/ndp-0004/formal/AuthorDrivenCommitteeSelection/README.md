@@ -2,7 +2,7 @@
 
 A commentary on the Lean files, one section per file, in the order the files build on each other. Read it with the Lean open.
 
-The formalisation follows [ndp-draft-xxxx.md](../../ndp-draft-xxxx.md) at commit `e5cd03f` (pull request 6). Section names and line numbers below refer to that file.
+The formalisation follows [NDP-4](../../README.md) at commit `e5cd03f` (pull request 6). Section names and line numbers below refer to that file.
 
 **Status.** The formalisation has 37 definitions, 6 assumptions and 24 claims. All 24 claims are proved, each under the assumptions it names, with 16 helper lemmas. Lean also checks 29 worked examples. The parts of the NDP that have no Lean are listed under [What is not in the Lean](#what-is-not-in-the-lean). A proof shows that a Lean statement follows from the Lean definitions. Whether the definitions say what the NDP means is for a human reader to judge.
 

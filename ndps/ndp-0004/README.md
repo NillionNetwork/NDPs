@@ -1,5 +1,5 @@
 ```
-NDP: xxxx
+NDP: 4
 Title: Author-Driven Committee Selection
 Author: <Miguel de Vega> <miguel@nillion.com>
 Status: Draft
@@ -9,7 +9,7 @@ Requires: 2
 License: CC0-1.0
 ```
 
-# NDP-xxxx: Author-Driven Committee Selection
+# NDP-4: Author-Driven Committee Selection
 
 ## Abstract
 
