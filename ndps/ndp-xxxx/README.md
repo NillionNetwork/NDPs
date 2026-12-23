@@ -43,15 +43,17 @@ Covenant, Author, Payload, Committee, Commitment, Trigger and Condition are used
 - **Escrow shape**: who the escrow pays: `PER_SHARE`, `SINGLE_POSTER`, or `NONE` for a HyperCore covenant, which returns nothing to Ethereum.
 - **Hook**: an optional contract the market calls when the payload is revealed.
 - **Reconstruction bounty**: the part of the escrow that pays whoever rebuilds the payload and posts the result. An author can waive it.
+- **Session key**: a key the author's app holds, named in the authorization, that signs the author's later steps. Used only under the end-to-end covenant protocol.
 - **EIP-712**: Ethereum's standard for signing typed data. The wallet shows the fields being signed.
 - **ERC-1271**: the standard by which a contract wallet says whether a signature is valid for it.
 
 ## Specification
 
-The Specification has two parts:
+The Specification has three parts:
 
 1. What sponsored posting adds to each part of the protocol, and what the author and the payer can rely on.
 2. How we expect an app builder to use it, with one worked example.
+3. How sponsoring changes under the end-to-end covenant protocol, the new design.
 
 ### What This Adds
 
@@ -163,6 +165,59 @@ A user wants a message released if ETH falls to 3,000 within 30 days, without pu
 
 If the server has not posted within 600 s, the authorization has expired and the page signs a new one.
 
+### Sponsoring Under the End-to-End Covenant Protocol
+
+Everything above describes sponsored posting for the deployed protocol, where one transaction carries the whole sealed covenant. The end-to-end covenant protocol NDP (NDP-XXX) describes a new design, in which the author sends and pays for every call. This section gives sponsoring for that design, as a list of differences from it. `create`, `commit_shares`, `cancel`, `id`, `r`, `pkA`, `RW`, `RH`, `T` and the funds rule are used as in that NDP.
+
+This section is a first draft. The points under [Open](#open) are not decided.
+
+#### What changes
+
+In the deployed protocol the author signs once, because the sealed covenant is complete before it is posted. In the new design it is not:
+
+1. The author calls `create` with commitments to the condition and the payload.
+2. The Watchers and the Holders are drawn from the randomness `r`, which exists only two blocks later. Only the author can draw them, because the draw uses the author's secret VRF key. Only the author can make the shares, because that needs the condition and the payload in the clear.
+3. The author calls `commit_shares` and sends the shares to the nodes.
+
+So the author acts twice, some blocks apart, and one authorization over a whole sealed covenant cannot exist. Sponsoring MUST cover every call the author makes, so that a sponsored author never needs ETH or NIL.
+
+#### The session key
+
+The author's wallet signs once, at `create`. That authorization names a **session key**: a secp256k1 key that the author's app generates and holds, beside the secret VRF key it already holds for the draw. The session key signs everything the author signs after `create`.
+
+The user sees one wallet prompt. The app has to stay open until `commit_shares` has landed. If it closes before that, the covenant stays `Created` until `T`.
+
+#### The calls
+
+- **`create`.** The sponsored form takes the arguments of `create` and an authorization. The author signs an EIP-712 message over every argument of `create` (`SW`, `SH`, `T`, `δ`, `pkA`, `nonce`, `hC`, `hP`), the payer (zero means anyone), the session key and a deadline. The payer sends the call and pays the ETH escrow and the NIL fee. The contract MUST compute `id` from the author's account, not from the sender, and MUST record the author, the payer and the session key. The `nonce` of the `id` makes the authorization single use, because `create` reverts if the `id` exists.
+- **`commit_shares`.** The app signs `(id, RW, RH)` with the session key. Anyone MAY send the call, and normally the payer does. The contract MUST check the signature against the session key recorded for that `id`.
+- **The shares.** The app builds the share bundles and signs them with the session key. The sponsor MAY pass them to the network. Each share MUST already be encrypted to its node, so the sponsor learns no share. A node MUST check a bundle's signature against the session key recorded for that `id`.
+- **`cancel`.** The author signs `(cancel, id)` and anyone MAY send the call. In the deployed protocol a cancel has to come from the author's own account. Here it does not, so an author with no ETH can cancel.
+
+#### What the author and the payer can rely on
+
+P1 to P6 carry over with these changes:
+
+- **P1 Exact covenant**: a sponsored covenant is created only with the arguments the author signed, and its share roots are committed only as the session key signed them.
+- **P2 Single use**: follows from the `id`. One authorization creates at most one covenant, and never after its deadline.
+- **P5 Refunds**: under the funds rule, the ETH left after the nodes are repaid goes to the payer, not to the author. The NIL fee is never returned.
+- **P6 Control**: only the author's signature can cancel.
+
+Two more hold:
+
+- **P7 Blind sponsor**: the sponsor never holds the condition, the payload, a share in the clear, the secret VRF key or the session key.
+- **P8 No hostage**: a sponsor that sends `create` and then stops cannot block the covenant. Anyone can send the `commit_shares` that the session key signed.
+
+Not protected: an author who does not return after `create`. The payer has paid the NIL fee, and its ETH stays in escrow until `T`.
+
+#### Open
+
+- Whether the payer may cancel a covenant that is still `Created`, to free its ETH when the author does not return.
+- Whether the escrow amount is signed, or only a minimum, as `minCeiling` is today.
+- Whether the session key may also sign a cancel, and when it stops being valid.
+- How long the app waits between the two steps. The end-to-end NDP has the author wait until the block that gives `r` is final.
+- The Holder share bundle NDP has the bundle signed by the account that posted the covenant. It needs to accept the session key. How the Watchers' shares travel is not yet specified in the end-to-end NDP, and they need to be encrypted as the Holders' are.
+
 ## Rationale
 
 **A second entry point.** `postTrigger` stays untouched. Adding the authorization to `PostParams` would have made every direct post larger and cost more contract code.
@@ -212,4 +267,5 @@ The Specification section is the high level design.
 
 ```
 2026-12-14 Initial draft
+2026-12-23 Add sponsoring under the end-to-end covenant protocol
 ```
