@@ -5,7 +5,7 @@ Author: Bruno Martins <bruno.martins@nillion.com>
 Status: Draft
 Category: Process
 Created: 2026-12-07
-License: 
+License: CC0-1.0
 ```
 
 # NDP-1: NDP Purpose and Guidelines
@@ -174,3 +174,6 @@ Every change to an NDP MUST be logged and dated. Each entry SHOULD include the c
 YYYY-MM-DD <commit> <summary>
 ```
 
+## Copyright
+
+Copyright and related rights waived via [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
