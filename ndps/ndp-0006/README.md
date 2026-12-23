@@ -54,6 +54,14 @@ The share bundle carries the encrypted shares of one covenant to its **Holders**
 
 The X25519 part needs no pre-shared secret: the **Author** generates an ephemeral X25519 key for each encapsulation and sends its public key inside the ciphertext.
 
+#### Key Management
+
+- Each node registers one X-Wing public key (1,216 bytes) in the NodeRegistry contract on Ethereum. The ML-KEM-768 and X25519 parts are registered together, as one key.
+- The X-Wing key is separate from the node's Ethereum account key, and **MUST NOT** be derived from it.
+- A **Holder**'s X-Wing public key is the key registered in the NodeRegistry at block `bCreate`, the same snapshot used for stake (see NDP-4). The **Author** **MUST** encrypt the **Holder**'s slot to that key. A key rotated after `bCreate` applies only to later covenants.
+- How the NodeRegistry stores and rotates keys is TBD. The full key is expected in an event log, with its `keccak256` hash in contract storage.
+- Whether registration requires proof that the node holds the secret key is TBD.
+
 #### Sealed Slots
 
 A sealed slot holds the encrypted share of one **Holder**.
