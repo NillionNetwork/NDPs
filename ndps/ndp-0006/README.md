@@ -36,7 +36,16 @@ The share bundle follows the encoding, signature and validation rules of NDP-3 (
 
 ### Share Bundle
 
-The share bundle carries the encrypted shares of one covenant to its **Holders**. It is gossiped to the whole network on its own topic.
+After selecting the **Holders** (see NDP-4), the **Author** publishes one share bundle per covenant. It is gossiped to every node on its own topic. It is the only message that carries shares from the **Author** to the **Holders**: the **Author** does not connect to any **Holder** directly. Messages that the **Holders** later exchange among themselves go over direct P2P connections (see NDP-5), and are not share bundles.
+
+```
+Container ShareBundle {
+    version:         uint8                         # schema version (see NDP-3)
+    covenantId:      Bytes32                       # the covenant the shares belong to
+    slots:           Vector[SealedSlot, N_SLOTS]   # one per Holder, the rest dummy slots
+    authorSignature: ByteVector[65]                # see Signature
+}
+```
 
 - It contains `N_SLOTS` sealed slots (see Example: Share Bundle for the layout).
 - Each real **Holder** gets one sealed slot, encrypted to its X-Wing public key (see Key Management). The slot holds its one share and the selection proof (see Sealed Slots).
@@ -129,28 +138,11 @@ A node tries `N_SLOTS` decapsulations per bundle. Each X-Wing decapsulation runs
 - The share bundle **MUST** be signed by the **Author**, with the Author's Ethereum key recorded with the covenant (see NDP-2, Node Keys). This is not necessarily the account that paid for the covenant.
 - A node **MUST** check that the signer is the **Author** recorded with the covenant on Ethereum.
 - The **Author**'s VRF key `pkA`, used to check the selection proof, is read from the same covenant record (see NDP-4).
-- The signed data is `version`, `covenantId`, `expiry` and `hash_tree_root(slots)`.
+- The signed data is `version`, `covenantId` and `hash_tree_root(slots)`.
 
 ### Example: Share Bundle
 
-The share bundle, with the example values `N_SLOTS = 64` and `SHARE_SIZE = 256`, and an 80-byte selection proof (ECVRF-EDWARDS25519-SHA512, [RFC 9381](https://www.rfc-editor.org/rfc/rfc9381)):
-
-```
-Container ShareBundle {
-    version:    uint8                         # schema version
-    covenantId: Bytes32
-    expiry:     uint64                        # timestamp or block round
-    slots:      Vector[SealedSlot, N_SLOTS]   # 64 × 1,474 bytes
-    authorSignature: ByteVector[65]           # see Signature
-}
-
-Container SealedSlot {
-    kemCiphertext: ByteVector[1120]
-    sealedPayload: ByteVector[354]
-}
-```
-
-How the size adds up:
+The size of the share bundle (see Share Bundle), with the example values `N_SLOTS = 64` and `SHARE_SIZE = 256`, and an 80-byte selection proof (ECVRF-EDWARDS25519-SHA512, [RFC 9381](https://www.rfc-editor.org/rfc/rfc9381)):
 
 | Part | Calculation | Size |
 | --- | --- | --- |
@@ -160,22 +152,22 @@ How the size adds up:
 | `kemCiphertext` | X-Wing ciphertext | 1,120 bytes |
 | Sealed slot | 1,120 + 354 | 1,474 bytes |
 | All slots | 64 × 1,474 | 94,336 bytes |
-| Header | 1 (`version`) + 32 (`covenantId`) + 8 (`expiry`) | 41 bytes |
+| Header | 1 (`version`) + 32 (`covenantId`) | 33 bytes |
 | Author signature | secp256k1, EIP-712 | 65 bytes |
-| **Share bundle** | 41 + 94,336 + 65 | **94,442 bytes (about 92 KiB)** |
+| **Share bundle** | 33 + 94,336 + 65 | **94,434 bytes (about 92 KiB)** |
 
-In general: `size = 41 + 65 + N_SLOTS × (1,120 + 16 + 80 + 2 + SHARE_SIZE)`.
+In general: `size = 33 + 65 + N_SLOTS × (1,120 + 16 + 80 + 2 + SHARE_SIZE)`.
 
 ### Validation
 
 In addition to the validation rules of NDP-3 (Gossip Message Encoding), a node **MUST**:
 
-1. reject a share bundle whose length is not exactly the size defined by the schema (94,442 bytes with the example values);
+1. reject a share bundle whose length is not exactly the size defined by the schema (94,434 bytes with the example values);
 2. reject a share bundle whose `covenantId` does not exist on Ethereum;
 3. verify the **Author**'s signature and check the signer;
 4. only then forward the share bundle, or try to decrypt its slots.
 
-A share bundle can arrive before the node has seen the covenant, or before the selection randomness is final. The node **MAY** hold it, and validate it later, as defined for held messages in NDP-5. Nodes keep share bundles for the retention window of NDP-5, so that a **Holder** that was offline can still fetch its slot.
+A share bundle can arrive before the node has seen the covenant, or before the selection randomness is final. The node **MAY** hold it, and validate it later, as defined for held messages in NDP-5. Nodes keep share bundles for the retention window `W` of NDP-5. `W` **MUST** be long enough for a **Holder** that was offline to fetch its slot. Nodes do not keep share bundles until the covenant expires.
 
 ## Rationale
 
