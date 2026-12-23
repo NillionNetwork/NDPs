@@ -13,7 +13,7 @@ License: CC0-1.0
 
 ## Abstract
 
-This NDP defines the share bundle: the gossiped message that carries the encrypted shares of one covenant to its **Holders**. Each **Holder** finds and decrypts its own share, without learning anything about the others, and without other nodes learning which **Holders** received a share.
+This NDP defines the share bundle: the gossiped message that carries the encrypted shares of one covenant to its **Holders**. Each **Holder** finds and decrypts its own share, and learns who the other **Holders** are, but not their shares. Nodes outside the committee learn neither.
 
 ## Motivation
 
