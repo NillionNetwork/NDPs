@@ -15,9 +15,11 @@ License: CC0-1.0
 
 This NDP defines the share bundle: the gossiped message that carries the encrypted shares of one covenant to its **Holders**. Each **Holder** finds and decrypts its own share, and learns who the other **Holders** are, but not their shares. Nodes outside the committee learn neither.
 
+Out of scope: how the **Holders** confirm on-chain that they received their shares, and the delivery of data to the **Watchers**. These are defined in other NDPs (TBD).
+
 ## Motivation
 
-After the election, the **Author** must deliver each **Holder**'s share (see NDP-2, R12). The shares are gossiped to the whole network, so that no node needs a direct connection to the **Author**, and so that the **Holders** are hidden among all nodes. This needs a message format that hides who each part is for, how many **Holders** there are, and the size of the payload.
+After the selection (see NDP-4), the **Author** must deliver each **Holder**'s share (see NDP-2, R12). The shares are gossiped to the whole network, so that no node needs a direct connection to the **Author**, and so that the **Holders** are hidden among all nodes. This needs a message format that hides who each part is for, how many **Holders** there are, and the size of the payload.
 
 ## Terminology
 
@@ -37,8 +39,9 @@ The share bundle follows the encoding, signature and validation rules of NDP-3 (
 The share bundle carries the encrypted shares of one covenant to its **Holders**. It is gossiped to the whole network on its own topic.
 
 - It contains `N_SLOTS` sealed slots (see Example: Share Bundle for the layout).
-- Each real **Holder** gets one sealed slot, encrypted to its key. The slot holds its one share and the selection proof (see Sealed Slots).
+- Each real **Holder** gets one sealed slot, encrypted to its X-Wing public key (see Key Management). The slot holds its one share and the selection proof (see Sealed Slots).
 - Unused slots are filled with dummy slots (see Padding).
+- `N_SLOTS` **MUST** be at least the largest admissible size of the **Holders** committee (see NDP-4, Committee Requirements).
 - The values of `N_SLOTS` and `SHARE_SIZE` are TBD.
 
 ### Encryption
@@ -57,7 +60,7 @@ The X25519 part needs no pre-shared secret: the **Author** generates an ephemera
 #### Key Management
 
 - Each node registers one X-Wing public key (1,216 bytes) in the NodeRegistry contract on Ethereum. The ML-KEM-768 and X25519 parts are registered together, as one key.
-- The X-Wing key is separate from the node's Ethereum account key, and **MUST NOT** be derived from it.
+- The X-Wing key is separate from the node's operator key and from its transport key (see NDP-2, Node Keys, and NDP-5). It **MUST NOT** be derived from either.
 - A **Holder**'s X-Wing public key is the key registered in the NodeRegistry at block `bCreate`, the same snapshot used for stake (see NDP-4). The **Author** **MUST** encrypt the **Holder**'s slot to that key. A key rotated after `bCreate` applies only to later covenants.
 - How the NodeRegistry stores and rotates keys is TBD. The full key is expected in an event log, with its `keccak256` hash in contract storage.
 - Whether registration requires proof that the node holds the secret key is TBD.
@@ -119,12 +122,13 @@ For every share bundle that passes validation, a node:
 
 The share bundle is gossiped to the whole network, so for most nodes no slot opens: they are not **Holders** of this covenant. A node that is a **Holder** of this covenant expects exactly one slot to open. If none opens for it, or more than one, the **Author** did not follow this NDP. What a **Holder** does then is TBD (see Covenant Release NDP).
 
-A node tries `N_SLOTS` decapsulations per bundle. Each X-Wing decapsulation runs one ML-KEM-768 decapsulation and one X25519 operation. For 64 slots this takes a few milliseconds.
+A node tries `N_SLOTS` decapsulations per bundle. Each X-Wing decapsulation runs one ML-KEM-768 decapsulation and one X25519 operation, about 60 to 70 µs on a current x86 core (estimate, to be measured). For 64 slots this is about 4 to 5 ms per bundle.
 
 ### Signature
 
-- The share bundle **MUST** be signed by the **Author**, with the Ethereum account that posted the covenant.
-- A node **MUST** check that the signer is the covenant's **Author** on Ethereum.
+- The share bundle **MUST** be signed by the **Author**, with the Author's Ethereum key recorded with the covenant (see NDP-2, Node Keys). This is not necessarily the account that paid for the covenant.
+- A node **MUST** check that the signer is the **Author** recorded with the covenant on Ethereum.
+- The **Author**'s VRF key `pkA`, used to check the selection proof, is read from the same covenant record (see NDP-4).
 - The signed data is `version`, `covenantId`, `expiry` and `hash_tree_root(slots)`.
 
 ### Example: Share Bundle
@@ -167,8 +171,11 @@ In general: `size = 41 + 65 + N_SLOTS × (1,120 + 16 + 80 + 2 + SHARE_SIZE)`.
 In addition to the validation rules of NDP-3 (Gossip Message Encoding), a node **MUST**:
 
 1. reject a share bundle whose length is not exactly the size defined by the schema (94,442 bytes with the example values);
-2. verify the **Author**'s signature and check the signer;
-3. only then forward the share bundle, or try to decrypt its slots.
+2. reject a share bundle whose `covenantId` does not exist on Ethereum;
+3. verify the **Author**'s signature and check the signer;
+4. only then forward the share bundle, or try to decrypt its slots.
+
+A share bundle can arrive before the node has seen the covenant, or before the selection randomness is final. The node **MAY** hold it, and validate it later, as defined for held messages in NDP-5. Nodes keep share bundles for the retention window of NDP-5, so that a **Holder** that was offline can still fetch its slot.
 
 ## Rationale
 
@@ -204,6 +211,11 @@ TBD.
 ## Security Considerations
 
 - **Bandwidth.** Every node receives every share bundle, and forwards it to its mesh peers. Per node, download is about bundle size × covenant rate, and upload is up to the mesh degree times that. With the example values (about 92 KiB per bundle) and 8 mesh peers, one covenant per second costs about 0.76 Mbit/s download and 6.0 Mbit/s upload. The bundle size grows with `N_SLOTS × SHARE_SIZE`, so these values **MUST** be chosen together with a target covenant rate (TBD). Sending bundles to only part of the network would save bandwidth, but reduce the set of nodes a **Holder** hides among.
+- **Trial decryption, not labels.** A node tries every slot (see Recipient Processing). A public label per slot, derived from an X25519 exchange, would let a node find its slot faster, but saves at most the 4 to 5 ms per bundle, and would let a future quantum attacker link recorded slots to their **Holders**. Labels may be reconsidered if the covenant rate grows by two orders of magnitude.
+- **Dishonest Author.** This NDP assumes the **Author** follows it. A dishonest **Author** can:
+  - leave out a **Holder**. The **Holder** cannot notice, as it learns that it was selected only by opening its slot. The defense is an acceptance step that requires enough **Holders** to confirm receipt (TBD, Covenant Release NDP);
+  - sign two different bundles for the same covenant, so that **Holders** receive shares that do not match. A commitment to `hash_tree_root(slots)` on Ethereum would leave one valid bundle (TBD);
+  - send shares that are not part of a valid sharing. The index check does not catch this. Commitments to the shares, or verifiable secret sharing, are needed (TBD). The commitment `h` of NDP-4 cannot cover the shares, because it is fixed before the number of **Holders** is known.
 
 ## Copyright
 
@@ -212,5 +224,5 @@ Copyright and related rights waived via [CC0](https://creativecommons.org/public
 ## Changelog
 
 ```
-YYYY-MM-DD <commit> <summary>
+2026-12-23 #7 Signer is the Author key recorded with the covenant; N_SLOTS bound; NDP-5 hold and retention; dishonest Author; scope
 ```
