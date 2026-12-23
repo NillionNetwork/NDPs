@@ -29,13 +29,13 @@ Without such a statement, it is hard for authors to judge whether a covenant fit
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "MAY" and "OPTIONAL" in this document are to be interpreted as described in RFC 2119 and RFC 8174.
 
-- **Covenant**: A secret payload sealed to a committee together with a release condition, plus its on-chain state (trigger, escrow, commitment, posted shares).
+- **Covenant**: A secret payload sealed to a committee together with a release condition, plus its on-chain state (trigger, escrow, commitment).
 - **Author**: The party that creates a covenant: defines the condition and the payload, posts the commitment, hides the condition, and secret shares the payload to the selected **Holders**.
 - **Payload**: The secret data or action that a covenant protects until release.
 - **Committee**: The **Watchers** or the **Holders** of one covenant, selected by the **Author** (see NDP-4).
 - **Commitment**: `keccak256(payload ‖ nonce)`, published at post time. The contract checks the revealed payload against it.
-- **Trigger**: The on-chain record that holds the layers, the release condition, the commitment and the escrow. It is posted to the `TriggerMarket` contract.
-- **condition**: The predicate that, once true, obliges committee nodes to post their shares (currently price conditions on supported assets).
+- **Trigger**: The on-chain record that holds the release condition, the commitment and the escrow. It is posted to the `TriggerMarket` contract.
+- **condition**: The predicate that, once true, obliges the **Holders** to release their shares (see R11 and R15). Currently price conditions on supported assets.
 - **Watchers**: Committee of nodes that privately track the covenant assigned condition
 - **Holders**: Committee of nodes that are responsible to keep their own shares secure and come together when the condition triggers and reconstruct the payload assigned by the **Author**
 - **Release Leader**: The **Holder** elected among the **Holders** of a covenant to collect the shares, reconstruct the payload and trigger it.
