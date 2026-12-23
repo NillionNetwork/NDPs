@@ -43,12 +43,17 @@ The encoding rules are defined in the [SSZ specification](https://github.com/eth
 
 ### Signatures
 
-Every gossiped message **MUST** be signed, so that a node can check it before forwarding it, without trusting the peer that sent it. The NDP of each message type defines who signs it, and how a node checks the signer.
+Every gossiped message **MUST** be authenticated, so that a node can check it before forwarding it, without trusting the peer that sent it. The NDP of each message type chooses one of two forms, and defines what a relaying node checks:
+
+- **Public signature.** The message carries a signature by a public key that the NDP of the message type names, for example the **Author** of a covenant. Every node checks it.
+- **Public value.** When the sender must stay hidden, the message carries no public signature. It carries a public value that relays check instead, for example a token issued by the **Author** of the covenant. The recipients authenticate the sender by other means, for example the handshake of a direct P2P connection (see NDP-5). A node **MUST NOT** forward a message that fails this check.
+
+The following rules apply to public signatures.
 
 - **Scheme.** Signatures are [EIP-712](https://eips.ethereum.org/EIPS/eip-712) signatures with secp256k1: 65 bytes (`r`, `s`, `v`).
 - **Domain.** The EIP-712 domain **MUST** include the chain ID and the address of the covenant contract, so that a signature is valid on one deployment only.
 - **Signed data.** A signature covers every field of the message except the signature itself. Large fields are covered through their SSZ `hash_tree_root`.
-- **Order of checks.** A node **MUST** run the validation checks first, then verify the signature and the signer, and only then forward or process the message.
+- **Order of checks.** A node **MUST** run the validation checks first, then verify the public signature and the signer, or the public value, and only then forward or process the message.
 
 ### Validation
 
