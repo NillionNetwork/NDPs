@@ -35,6 +35,8 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 - **Committee**: The **Watchers** or the **Holders** of one covenant, selected by the **Author** (see NDP-4).
 - **Commitment**: `keccak256(payload ‖ nonce)`, published at post time. The contract checks the revealed payload against it.
 - **Trigger**: The on-chain record that holds the release condition, the commitment and the escrow. It is posted to the `TriggerMarket` contract.
+- **TriggerMarket**: The contract on Ethereum that holds covenants: their triggers, commitments, escrow and **Author** keys.
+- **NodeRegistry**: The contract on Ethereum that holds the registered nodes: their stake and their keys (see Node Keys).
 - **condition**: The predicate that, once true, obliges the **Holders** to release their shares (see R11 and R15). Currently price conditions on supported assets.
 - **Watchers**: Committee of nodes that privately track the covenant assigned condition
 - **Holders**: Committee of nodes that are responsible to keep their own shares secure and come together when the condition triggers and reconstruct the payload assigned by the **Author**
@@ -67,14 +69,14 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 ### Network Rules
 
 Assuming all participanting nodes must register stake on Ethereum. And for each covenant deployed by the **Author** there will be:
-- A fixed sized MPC committee for the **Watchers**
+- A small MPC committee for the **Watchers**, with a size from a set of admissible sizes (see NDP-4)
 - A variable, much larger, committee for the **Holders**
 
 - **R1** All nodes participate in one global gossip network.
 - **R2** Covenant announcements are shared across the network. Any node can verify them. Selection proofs are sent privately to the members of a committee (see NDP-4). Any node can verify a selection proof once it is disclosed.
 - **R3** For each covenant, the **Author** selects the **Watchers** and **Holders** **randomly** from the **entire pool** of nodes, weighted by stake, using public randomness it cannot influence (see NDP-4). The selection is **private**: only the **Author** and the members of a committee learn who its members are.
-- **R4** The **Watchers** committee has a **fixed** size, because **Watchers** run an MPC protocol over the condition.
-- **R5** The **Holders** committee has a **variable** size per covenant, and is always larger than the **Watchers** committee.
+- **R4** The **Watchers** committee is **small**, because **Watchers** run an MPC protocol over the condition. Its size `n = 2t + 1` is taken from a set of admissible sizes (see NDP-4).
+- **R5** The **Holders** committee has a **variable** size per covenant, and is always larger than the **Watchers** committee (see NDP-4).
 - **R6** Each committee exists only for the **life of its covenant**, from selection until reveal, cancellation or expiry.
 - **R7** A node MAY be a member of committees for **many covenants** at the same time.
 - **R8** Messages private to a committee and sent between its members (MPC rounds, shares sent to the **Release Leader**) MUST be **encrypted** and **authenticated**. They MUST be sent over **direct P2P connections** between members, not over gossip. Delivery of the shares from the **Author** to the **Holders** is not covered by this rule: it is defined in NDP-6.
@@ -92,7 +94,7 @@ Assuming all participanting nodes must register stake on Ethereum. And for each 
 - **A0** At least **X%** of the total registered stake is honest. The value of X is TBD (see Parameters).
 - **A1** At least **X%** of the **Holders** of each covenant are honest. A1 holds with high probability given A0, the size of the **Holders** committee, and an adversary that splits its stake in the best possible way (see Parameters).
 - **A2** The reconstruction threshold `k` MUST be **above Y%** and **at most X%** of the **Holders** of the covenant. By A1 and R12, dishonest **Holders** alone cannot reconstruct the payload, and honest **Holders** alone can.
-- **A3** Enough **Watchers** of each covenant are honest to meet the MPC threshold and compute the condition. The threshold is TBD.
+- **A3** At most `t` of the `n = 2t + 1` **Watchers** of each covenant are corrupt (see NDP-4), so that the MPC protocol can compute the condition.
 
 ### Security Properties
 
@@ -123,7 +125,7 @@ Not protected: metadata, a colluding threshold of nodes, the payload after revea
 | X-Wing key | X-Wing (ML-KEM-768 and X25519) | NodeRegistry | Encryption to the node (see NDP-6) |
 | Transport key | Throwaway | Not registered | Gossip connections (see NDP-5) |
 
-The **Author** has its own keys: an Ethereum key that signs its messages, and a VRF key `pkA` for committee selection (see NDP-4). Both are recorded with the covenant.
+The **Author** has its own keys: an Ethereum key that signs its messages, and a VRF key `pkA` for committee selection (see NDP-4). Both are recorded with the covenant in the `TriggerMarket`.
 
 ### Committee Selection
 
