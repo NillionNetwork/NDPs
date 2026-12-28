@@ -5,7 +5,7 @@ Author: Bruno Martins <bruno.martins@nillion.com>
 Status: Draft
 Category: Standard
 Created: 2026-12-21
-Requires: 1
+Requires: 1, 2
 License: CC0-1.0
 ```
 
@@ -51,7 +51,7 @@ Every gossiped message **MUST** be authenticated, so that a node can check it be
 The following rules apply to public signatures.
 
 - **Scheme.** Signatures are [EIP-712](https://eips.ethereum.org/EIPS/eip-712) signatures with secp256k1: 65 bytes (`r`, `s`, `v`).
-- **Domain.** The EIP-712 domain **MUST** include the chain ID and the address of the covenant contract, so that a signature is valid on one deployment only.
+- **Domain.** The EIP-712 domain **MUST** include the chain ID and the address of the `TriggerMarket` contract (see NDP-2), so that a signature is valid on one deployment only.
 - **Signed data.** A signature covers every field of the message except the signature itself. Large fields are covered through their SSZ `hash_tree_root`.
 - **Order of checks.** A node **MUST** run the validation checks first, then verify the public signature and the signer, or the public value, and only then forward or process the message.
 
